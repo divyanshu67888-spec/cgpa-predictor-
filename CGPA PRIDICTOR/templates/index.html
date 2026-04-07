@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CGPA Predictor (Years 1–4, Sem 1–2)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg:#0b1220; --surface:#0f1628; --card:#121a2b; --soft:#1b2540; --border:#223055;
+      --text:#e8ecf1; --muted:#a6b0c3; --accent:#6aa6ff; --accent2:#3d68ff;
+      --ok:#3ddc97; --warn:#ffb020; --bad:#ff6b6b; --chip:#0f1730;
+      --shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.02);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:ui-sans-serif, system-ui; color:var(--text);
+      background:var(--bg);
+    }
+    .hero{text-align:center; margin:24px auto 8px; padding:0 16px; max-width:1200px}
+    .title{display:inline-flex; align-items:center; gap:12px; font-weight:800; font-size:26px}
+    .wrap{max-width:1200px; margin:auto; padding:0 16px 28px}
+    .grid{display:grid; gap:16px; grid-template-columns:1.05fr 1fr}
+    @media(max-width:980px){.grid{grid-template-columns:1fr}}
+    .card{background:#0f1628; border:1px solid var(--border); padding:16px; border-radius:18px}
+    h2{margin:0 0 12px}
+    label{display:block; margin:6px 0 4px; color:var(--muted)}
+    input,select{
+      width:100%; padding:12px; border-radius:12px; border:1px solid var(--soft);
+      background:var(--chip); color:var(--text);
+    }
+    .row-4{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+    .btn{padding:12px 16px; border-radius:12px; cursor:pointer; background:var(--accent2); color:#fff; border:none}
+    .btn.secondary{background:transparent; border:1px solid var(--soft)}
+    table{width:100%; border-collapse:collapse; margin-top:10px}
+    th,td{padding:10px; border-bottom:1px solid var(--soft); text-align:center}
+    .pill{display:inline-block; padding:6px 12px; border-radius:999px; background:#0f1730; border:1px solid var(--soft)}
+    .ok{border-color:#2a6d55; background:#0f1f19; color:#3ddc97}
+    .bad{border-color:#6d2a2a; background:#1f0e0e; color:#ff6b6b}
+    .graph-frame img{width:100%; border-radius:14px}
+  </style>
+</head>
+
+<body>
+
+<header class="hero">
+  <div class="title">CGPA Predictor</div>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<main class="wrap">
+  <section class="grid">
+
+    <!-- LEFT: Form -->
+    <div class="card">
+      <h2>Enter Marks</h2>
+
+      <form method="post" action="{{ url_for('submit') }}">
+        <div class="row-4">
+          <div>
+            <label>Year</label>
+            <select name="year" required>
+              <option value="">Select</option>
+              <option value="1">1st Year</option>
+              <option value="2">2nd Year</option>
+              <option value="3">3rd Year</option>
+              <option value="4">4th Year</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Semester</label>
+            <select name="semester" required>
+              <option value="">Select</option>
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Marks (Four Subjects)</label>
+        <div class="row-4">
+          <input type="number" name="m1" min="0" max="100" placeholder="Subject 1" required>
+          <input type="number" name="m2" min="0" max="100" placeholder="Subject 2" required>
+          <input type="number" name="m3" min="0" max="100" placeholder="Subject 3" required>
+          <input type="number" name="m4" min="0" max="100" placeholder="Subject 4" required>
+        </div>
+
+        <br>
+        <button class="btn" type="submit">Save Semester & Compute SGPA</button>
+        <span class="pill" id="preview">SGPA Preview: —</span>
+      </form>
+
+      <hr>
+
+      <h2>Calculate a Year’s CGPA</h2>
+      <form method="get" action="{{ url_for('index') }}">
+        <select name="year_query">
+          <option value="">Select Year</option>
+          <option value="1">1st Year</option>
+          <option value="2">2nd Year</option>
+          <option value="3">3rd Year</option>
+          <option value="4">4th Year</option>
+        </select>
+        <button class="btn secondary" type="submit">Show CGPA</button>
+      </form>
+
+      {% if selected_year %}
+      <p>
+        Year {{ selected_year }} CGPA:
+        {% if selected_year_cgpa is not none %}
+          <span class="pill ok">{{ '%.2f'|format(selected_year_cgpa) }}</span>
+        {% else %}
+          <span class="pill bad">Both semesters not available</span>
+        {% endif %}
+      </p>
+      {% endif %}
+    </div>
+
+    <!-- RIGHT: Graph + Summary -->
+    <div class="card">
+      <h2>Performance Graph</h2>
+      <div class="graph-frame">
+        <img src="{{ url_for('graph_png') }}" alt="">
+      </div>
+
+      <form method="post" action="{{ url_for('reset_graph') }}">
+        <button class="btn secondary" type="submit">Reset Graph</button>
+      </form>
+
+      <hr>
+
+      <h2>CGPA Summary</h2>
+      {% for y in [1,2,3,4] %}
+        <div class="pill">
+          Year {{ y }}:
+          {% if year_cgpas[y] %}
+            {{ '%.2f'|format(year_cgpas[y]) }}
+          {% else %}
+            <span class="mini">need both semesters</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+
+      <p>Overall CGPA:
+        {% if overall_cgpa %}
+          <span class="pill ok">{{ '%.2f'|format(overall_cgpa) }}</span>
+        {% else %}
+          <span class="pill bad">no data yet</span>
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  <!-- Saved Semesters -->
+  <section class="card">
+    <h2>Saved Semesters</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Year</th>
+          <th>Semester</th>
+          <th>Marks (4)</th>
+          <th>SGPA</th>
+          <th>Saved At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table_rows %}
+        <tr>
+          <td>{{ row.year }}</td>
+          <td>{{ row.semester }}</td>
+          <td>
+            {% if row.marks %}
+              {{ row.marks[0] }}, {{ row.marks[1] }}, {{ row.marks[2] }}, {{ row.marks[3] }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>{{ row.sgpa if row.sgpa else '—' }}</td>
+          <td>{{ row.timestamp }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+</main>
+
+<script>
+  const inputs = [...document.querySelectorAll('input[name^="m"]')];
+  const preview = document.getElementById('preview');
+
+  function gp(m){
+    m = parseFloat(m);
+    if (m>=90) return 10;
+    if (m>=80) return 9;
+    if (m>=70) return 8;
+    if (m>=60) return 7;
+    if (m>=50) return 6;
+    if (m>=40) return 5;
+    return 0;
+  }
+
+  function updatePreview(){
+    const vals = inputs.map(i=>i.value).map(v=>v===""?null:parseFloat(v));
+    if (vals.includes(null)){ preview.textContent="SGPA Preview: —"; return; }
+    const pts = vals.map(gp);
+    const sgpa = pts.reduce((a,b)=>a+b,0)/pts.length;
+    preview.textContent = "SGPA Preview: " + sgpa.toFixed(2);
+  }
+
+  inputs.forEach(i=>i.addEventListener("input", updatePreview));
+</script>
+
+</body>
+</html>
